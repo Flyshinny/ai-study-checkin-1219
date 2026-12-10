@@ -136,9 +136,9 @@ $('f').addEventListener('submit', async e => {
     $('okHi').textContent = d.姓名 + ' 學長，' + (d.已報到過 ? '您已經報到過了。' : '報到完成！');
     const z = d.座位區;
     if (z && ZONE_RECTS[z]) {
-      $('zoneBox').innerHTML = '<div class="tip">您的座位區是</div><div class="zone">' + esc(z) + '</div>' + mapHtml(z);
+      $('zoneBox').innerHTML = '<div class="tip">您的座位區是 <b style="font-size:22px;color:#b7791f">' + esc(z) + '</b></div>' + mapHtml(z);
     } else if (z) {
-      $('zoneBox').innerHTML = '<div class="tip">您的座位區是</div><div class="zone">' + esc(z) + '</div><p class="tip">（地圖上找不到這一區，請看現場指示）</p>';
+      $('zoneBox').innerHTML = '<div class="tip">您的座位區是 <b style="font-size:22px;color:#b7791f">' + esc(z) + '</b></div><p class="tip">（地圖上找不到這一區，請看現場指示）</p>';
     } else {
       $('zoneBox').innerHTML = '<div class="tip">座位區尚未標示，請洽現場工作人員。</div>';
     }
