@@ -43,6 +43,21 @@
   .refresh { font-size:14px; color:#666; }
   .demo { background:#eef6ff; border:1px dashed #6a9bd8; border-radius:10px; padding:8px 12px; margin-bottom:10px; display:none; font-size:14px; }
   .hidden { display:none !important; }
+  .admin { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .admin-bar { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+  .search { flex:1; min-width:160px; font-size:16px; padding:8px; border:2px solid #bbb; border-radius:8px; font-family:inherit; }
+  .btn { font-size:16px; padding:8px 14px; border:0; border-radius:8px; background:var(--red); color:#fff; cursor:pointer; font-family:inherit; }
+  .btn:disabled { background:#999; }
+  .btn.gray { background:#777; }
+  .sm { font-size:13px; padding:4px 8px; border:0; border-radius:6px; background:#3b6ea5; color:#fff; cursor:pointer; font-family:inherit; }
+  .sm.del { background:#b03030; }
+  .formbox { border:2px solid var(--gold); border-radius:10px; padding:12px; margin-bottom:12px; background:#fffdf6; }
+  .formbox label { display:block; margin:8px 0; font-weight:bold; }
+  .formbox select, .formbox input[type=text], .formbox input:not([type]) { display:block; font-size:16px; padding:6px; width:100%; border:2px solid #bbb; border-radius:6px; font-family:inherit; margin-top:4px; }
+  .formbox .chk { font-weight:normal; }
+  .formbox .chk input { width:auto; }
+  .fbtns { display:flex; gap:8px; margin-top:10px; }
+  .flash { color:#2f7d32; font-weight:bold; min-height:1.4em; margin-bottom:6px; }
   @media (max-width:600px){ body{font-size:16px;} th,td{padding:6px 4px;font-size:14px;} }
 </style>
 </head>
@@ -77,6 +92,24 @@
 
     <h2>最近報到</h2>
     <table><thead><tr><th>時間</th><th>單位</th><th>姓名</th><th>座位區</th></tr></thead><tbody id="recent"></tbody></table>
+
+    <h2>報到名單管理（新增、修改、刪除）</h2>
+    <div class="admin">
+      <div class="admin-bar">
+        <input id="q" class="search" placeholder="搜尋姓名或單位">
+        <button id="addBtn" class="btn">＋ 新增參與者</button>
+      </div>
+      <div id="flash" class="flash"></div>
+      <div id="form" class="formbox hidden">
+        <b id="fTitle"></b>
+        <label>單位<select id="fUnit"><option value="">請選擇單位</option></select></label>
+        <label>姓名<input id="fName" maxlength="20"></label>
+        <label class="chk"><input type="checkbox" id="fOnline"> 線上參加（不配座位）</label>
+        <div class="fbtns"><button id="fSave" class="btn">儲存</button><button id="fCancel" class="btn gray">取消</button></div>
+        <div id="fMsg" class="err"></div>
+      </div>
+      <table><thead><tr><th>單位</th><th>姓名</th><th>座位區</th><th>報到</th><th>操作</th></tr></thead><tbody id="plist"></tbody></table>
+    </div>
   </div>
 </div>
 
@@ -200,10 +233,98 @@ function render(d) {
   }).join('');
 
   // 最近報到
+  renderPeople(d.people || []);
   $('recent').innerHTML = (d.recent || []).map(r =>
     '<tr><td>' + esc(String(r.報到時間).slice(11)) + '</td><td>' + esc(r.單位) + '</td><td>' + esc(r.姓名) + '</td><td>' + esc(r.座位區) + '</td></tr>'
   ).join('');
 }
+
+// ===== 名單管理 =====
+const UNITS = ['全真','天惠','先天','天曉','益新','啟化','天仁','天達','天定','慈懿','金剛','精德','天罡','天庭','北美','資訊總部'];
+let PEOPLE = [];
+let EDIT = null;   // null＝新增；有值＝修改中（原單位、原姓名）
+
+UNITS.forEach(u => $('fUnit').insertAdjacentHTML('beforeend', '<option>' + u + '</option>'));
+
+function renderPeople(list) {
+  PEOPLE = list;
+  filterPeople();
+}
+function filterPeople() {
+  const q = ($('q').value || '').replace(/\s+/g, '');
+  const rows = PEOPLE.filter(p => !q || (p.姓名 + p.單位).indexOf(q) >= 0);
+  $('plist').innerHTML = rows.map(p =>
+    '<tr><td>' + esc(p.單位) + '</td><td>' + esc(p.姓名) + (p.線上 ? ' <small>(線上)</small>' : '') + '</td>' +
+    '<td>' + esc(p.座位區) + '</td>' +
+    '<td>' + (p.報到時間 ? '<span class="done">已到</span>' : '<span class="todo">未到</span>') + '</td>' +
+    '<td><button class="sm" data-act="edit" data-u="' + esc(p.單位) + '" data-n="' + esc(p.姓名) + '" data-online="' + (p.線上 ? 1 : 0) + '">修改</button> ' +
+    '<button class="sm del" data-act="del" data-u="' + esc(p.單位) + '" data-n="' + esc(p.姓名) + '">刪除</button></td></tr>'
+  ).join('') || '<tr><td colspan="5">沒有符合的人</td></tr>';
+}
+
+function flash(t) {
+  $('flash').textContent = t || '';
+  setTimeout(() => { if ($('flash').textContent === t) $('flash').textContent = ''; }, 6000);
+}
+function openForm(p) {
+  EDIT = p ? { 單位: p.單位, 姓名: p.姓名 } : null;
+  $('fTitle').textContent = p ? '修改參與者' : '新增參與者';
+  $('fUnit').value = p ? p.單位 : '';
+  $('fName').value = p ? p.姓名 : '';
+  $('fOnline').checked = !!(p && p.線上);
+  $('fMsg').textContent = '';
+  $('form').classList.remove('hidden');
+  $('fName').focus();
+}
+function closeForm() { $('form').classList.add('hidden'); EDIT = null; }
+
+async function api(body) {
+  if (isDemo) return { ok: false, msg: '示範模式不會真的修改資料。' };
+  const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(Object.assign({ k: KEY }, body)) });
+  return res.json();
+}
+
+async function saveForm() {
+  const u = $('fUnit').value, n = $('fName').value.replace(/\s+/g, ''), online = $('fOnline').checked;
+  if (!u) { $('fMsg').textContent = '請選單位。'; return; }
+  if (!n) { $('fMsg').textContent = '請輸入姓名。'; return; }
+  const body = EDIT
+    ? { action: 'update', 原單位: EDIT.單位, 原姓名: EDIT.姓名, 單位: u, 姓名: n, 線上: online }
+    : { action: 'add', 單位: u, 姓名: n, 線上: online };
+  $('fSave').disabled = true;
+  try {
+    const d = await api(body);
+    if (!d.ok) { $('fMsg').textContent = d.msg || '儲存失敗，請再試一次。'; return; }
+    closeForm(); flash(d.msg); await load();
+  } catch (e) {
+    $('fMsg').textContent = '網路好像不太順，請再試一次。';
+  } finally {
+    $('fSave').disabled = false;
+  }
+}
+
+async function removePerson(u, n) {
+  if (!confirm('確定要刪除「' + n + '」（' + u + '）嗎？\n資料會移到試算表的「已刪除」分頁，可以再找回。')) return;
+  try {
+    const d = await api({ action: 'delete', 單位: u, 姓名: n });
+    flash(d.ok ? d.msg : (d.msg || '刪除失敗，請再試一次。'));
+    await load();
+  } catch (e) {
+    flash('網路好像不太順，請再試一次。');
+  }
+}
+
+$('q').addEventListener('input', filterPeople);
+$('addBtn').addEventListener('click', () => openForm(null));
+$('fCancel').addEventListener('click', closeForm);
+$('fSave').addEventListener('click', saveForm);
+$('plist').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const u = b.dataset.u, n = b.dataset.n;
+  if (b.dataset.act === 'edit') openForm({ 單位: u, 姓名: n, 線上: b.dataset.online === '1' });
+  else removePerson(u, n);
+});
 
 function showGate(msg) {
   $('gate').classList.remove('hidden'); $('app').classList.add('hidden');
