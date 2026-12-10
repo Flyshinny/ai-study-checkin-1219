@@ -144,14 +144,15 @@ async function load() {
 
 function render(d) {
   // 總結論
-  $('concl').textContent = '目前已報到 ' + d.arrived + ' 人，應到 ' + (d.total - (d.online||0)) + ' 人（線上 ' + (d.online||0) + ' 人不用現場報到）';
+  $('concl').textContent = '目前已報到 ' + d.arrived + ' 人，名單共 ' + d.total + ' 人（其中線上 ' + (d.online||0) + ' 人，不配座位）';
 
   // 最近一位報到者
   const last = (d.recent || [])[0];
   const lb = $('latest');
   if (last) {
     lb.innerHTML = '<div class="big">最新報到：' + esc(last.姓名) + '（' + esc(last.單位) + '）</div>' +
-      (last.座位區 ? '<div>請到座位區：<span class="zone">' + esc(last.座位區) + '</span></div>' : '<div>此單位座位區尚未標示</div>') +
+      (last.座位區 === '線上（無座位）' ? '<div>線上參加，不需要座位</div>' :
+        last.座位區 ? '<div>請到座位區：<span class="zone">' + esc(last.座位區) + '</span></div>' : '<div>此單位座位區尚未標示</div>') +
       '<div class="refresh">報到時間 ' + esc(last.報到時間) + '</div>';
     lb.classList.add('show');
   } else lb.classList.remove('show');

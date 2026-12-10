@@ -131,11 +131,12 @@ $('f').addEventListener('submit', async e => {
     const res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ 單位: unit, 姓名: name }) });
     const d = await res.json();
     if (!d.ok) { showErr(d.msg || '報到失敗，請稍後再試。'); return; }
-    if (d.online) { showWarn(d.msg); return; }
 
     $('okHi').textContent = d.姓名 + ' 學長，' + (d.已報到過 ? '您已經報到過了。' : '報到完成！');
     const z = d.座位區;
-    if (z && ZONE_RECTS[z]) {
+    if (d.線上) {
+      $('zoneBox').innerHTML = '<div class="tip"><b style="font-size:22px;color:#b7791f">線上參加</b></div><p class="tip">報到完成，不需要座位。</p>';
+    } else if (z && ZONE_RECTS[z]) {
       $('zoneBox').innerHTML = '<div class="tip">您的座位區是 <b style="font-size:22px;color:#b7791f">' + esc(z) + '</b></div>' + mapHtml(z);
     } else if (z) {
       $('zoneBox').innerHTML = '<div class="tip">您的座位區是 <b style="font-size:22px;color:#b7791f">' + esc(z) + '</b></div><p class="tip">（地圖上找不到這一區，請看現場指示）</p>';
