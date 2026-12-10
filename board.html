@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI研習營 報到看板（幹部用）</title>
+<style>
+  :root { --red:#9b1c1c; --gold:#b7791f; --ink:#222; --bg:#fbf7f0; --line:#e5dccb; --ok:#2f7d32; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Microsoft JhengHei","微軟正黑體",sans-serif; background:var(--bg); color:var(--ink); font-size:17px; line-height:1.55; }
+  .wrap { max-width:1100px; margin:0 auto; padding:14px 14px 40px; }
+  h1 { font-size:clamp(24px,5vw,32px); margin:4px 0 2px; color:var(--red); }
+  .ln { display:inline-block; white-space:nowrap; }
+  .conclusion { font-size:clamp(20px,4.5vw,26px); font-weight:bold; margin:6px 0 12px; }
+  .meta { color:#666; font-size:14px; margin-bottom:12px; }
+  .latest { background:#fff; border:3px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:16px; display:none; }
+  .latest.show { display:block; }
+  .latest .big { font-size:clamp(20px,4.5vw,26px); font-weight:bold; }
+  .latest .zone { display:inline-block; margin-top:6px; padding:6px 16px; border-radius:999px; background:var(--gold); color:#fff; font-size:clamp(20px,4.5vw,26px); font-weight:bold; }
+  .mapwrap { position:relative; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-bottom:16px; }
+  .mapwrap img { display:block; width:100%; height:auto; }
+  .hl { position:absolute; border:4px solid var(--gold); border-radius:14px; background:rgba(183,121,31,.22); box-shadow:0 0 0 4px rgba(183,121,31,.25); animation:pulse 1.2s ease-in-out infinite; }
+  .hl.faint { border-color:var(--ok); background:rgba(47,125,50,.14); box-shadow:none; animation:none; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 12px rgba(183,121,31,0); } }
+  h2 { font-size:20px; color:var(--red); margin:18px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+  .zcard { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .zcard.on { border:3px solid var(--gold); }
+  .zcard .zn { font-weight:bold; font-size:18px; }
+  .zcard .cnt { font-size:16px; color:#444; }
+  .bar { height:8px; background:#eee; border-radius:6px; overflow:hidden; margin-top:6px; }
+  .bar i { display:block; height:100%; background:var(--ok); }
+  .names { font-size:14px; color:#333; margin-top:6px; }
+  table { width:100%; border-collapse:collapse; background:#fff; font-size:16px; }
+  th, td { border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; }
+  th { background:#f3ece0; }
+  .done { color:var(--ok); font-weight:bold; }
+  .todo { color:#999; }
+  .gate { max-width:420px; margin:60px auto; background:#fff; border:1px solid var(--line); border-radius:14px; padding:20px; text-align:center; }
+  .gate p { margin:0 0 10px; }
+  .gate .tip { color:#666; font-size:14px; }
+  .err { color:#8a1111; font-weight:bold; min-height:1.5em; }
+  .refresh { font-size:14px; color:#666; }
+  .demo { background:#eef6ff; border:1px dashed #6a9bd8; border-radius:10px; padding:8px 12px; margin-bottom:10px; display:none; font-size:14px; }
+  .hidden { display:none !important; }
+  @media (max-width:600px){ body{font-size:16px;} th,td{padding:6px 4px;font-size:14px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span class="ln">AI影音研習營</span> <span class="ln">報到看板</span></h1>
+  <div class="meta">幹部專用・12/19（六）・每 15 秒自動更新・<span class="refresh" id="upd"></span></div>
+  <div class="demo" id="demoBar">示範資料（?demo）：不是真實報到資料。</div>
+
+  <div class="gate" id="gate">
+    <p><b>請輸入幹部密碼</b></p>
+    <input id="pw" type="password" style="font-size:18px;padding:8px;width:100%;margin:8px 0;border:2px solid #bbb;border-radius:8px" autocomplete="off">
+    <button id="pwBtn" style="font-size:18px;padding:10px 20px;border:0;border-radius:8px;background:var(--red);color:#fff;cursor:pointer">進入看板</button>
+    <p class="err" id="pwErr"></p>
+    <p class="tip">（也可以直接用工作人員給的網址，網址後面會帶密碼。）</p>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="conclusion" id="concl"></div>
+    <div class="latest" id="latest"></div>
+
+    <div class="mapwrap" id="mapwrap">
+      <img src="seat_map.png" alt="座位區簡圖">
+    </div>
+    <p class="meta">簡圖上<span style="color:var(--gold);font-weight:bold">橙色框</span>＝最近一位報到者的座位區；<span style="color:var(--ok);font-weight:bold">綠色框</span>＝已有人報到的區。北美 21 名在簡報上沒有標示座位區，請洽承辦人。</p>
+
+    <h2>各座位區報到進度</h2>
+    <div class="grid" id="zones"></div>
+
+    <h2>各單位報到進度</h2>
+    <table><thead><tr><th>單位</th><th>座位區</th><th>已到／應到</th><th>狀態</th></tr></thead><tbody id="units"></tbody></table>
+
+    <h2>最近報到</h2>
+    <table><thead><tr><th>時間</th><th>單位</th><th>姓名</th><th>座位區</th></tr></thead><tbody id="recent"></tbody></table>
+  </div>
+</div>
+
+<script>
+// 部署 Apps Script 後，把網址貼在下面引號中間
+const GAS_URL = 'https://script.google.com/macros/s/AKfycby2IHO2nALG4QPHzlWqSNccp4SpfcZZAEqquQVfF4jPZSeLy_tGVF0p24Jp-WaG6B4/exec';
+const REFRESH_MS = 15000;
+
+// 座位區在簡報圖（1600×900）上的位置：[左, 上, 右, 下]，單位是像素
+const ZONE_RECTS = {
+  '全真29名':   [[12,140,332,335]],
+  '天惠15名':   [[436,138,532,400]],
+  '先天31名':   [[632,140,728,782]],
+  '天曉80名':   [[1238,148,1560,786]],
+  '益新7名':    [[26,355,222,447]],
+  '天達5名':    [[250,352,340,442]],
+  '天仁8名':    [[34,470,232,558]],
+  '天定3名':    [[250,466,340,558]],
+  '慈懿5名':    [[438,456,532,546]],
+  '金剛8名':    [[34,572,346,778]],
+  '精德6名':    [[428,566,542,656]],
+  '啟化11名':   [[828,140,920,336]],
+  '天罡27名':   [[1008,140,1102,340],[1015,350,1102,555],[828,352,920,555]],
+  '天庭7名':    [[828,568,1102,658]],
+  '資訊總部12名': [[1244,578,1332,668],[1244,696,1332,786],[1012,696,1102,782],[832,688,918,774]]
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const params = new URLSearchParams(location.search);
+const isDemo = params.has('demo');
+let KEY = (location.hash.match(/k=([^&]+)/) || [])[1] || '';
+let timer = null;
+
+// 示範資料（只在 ?demo 時使用）
+function demoData() {
+  return { ok:true, total:277, arrived:41, online:1,
+    zones: {
+      '天曉80名': { 應到:80, 已到:22, 人員:[{單位:'天曉',姓名:'陳立家',報到時間:'2026/12/19 08:12:00'}] },
+      '全真29名': { 應到:29, 已到:9, 人員:[] },
+      '先天31名': { 應到:32, 已到:5, 人員:[] },
+      '天惠15名': { 應到:15, 已到:5, 人員:[] }
+    },
+    units: { '天曉':{應到:80,已到:22,座位區:'天曉80名'}, '全真':{應到:29,已到:9,座位區:'全真29名'},
+             '先天':{應到:32,已到:5,座位區:'先天31名'}, '天惠':{應到:15,已到:5,座位區:'天惠15名'} },
+    recent: [{單位:'天曉',姓名:'陳立家',座位區:'天曉80名',報到時間:'2026/12/19 08:12:00'}],
+    now:'2026/12/19 08:13' };
+}
+
+async function load() {
+  let d;
+  try {
+    if (isDemo) d = demoData();
+    else {
+      const res = await fetch(GAS_URL + '?action=board&k=' + encodeURIComponent(KEY));
+      d = await res.json();
+    }
+  } catch (e) { $('pwErr').textContent = '讀取失敗，網路可能不穩，稍後會自動重試。'; return; }
+  if (!d.ok) { showGate('密碼不對，請再輸入一次。'); return; }
+  $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
+  if (isDemo) $('demoBar').style.display = 'block';
+  render(d);
+  $('upd').textContent = '最後更新：' + d.now;
+}
+
+function render(d) {
+  // 總結論
+  $('concl').textContent = '目前已報到 ' + d.arrived + ' 人，應到 ' + (d.total - (d.online||0)) + ' 人（線上 ' + (d.online||0) + ' 人不用現場報到）';
+
+  // 最近一位報到者
+  const last = (d.recent || [])[0];
+  const lb = $('latest');
+  if (last) {
+    lb.innerHTML = '<div class="big">最新報到：' + esc(last.姓名) + '（' + esc(last.單位) + '）</div>' +
+      (last.座位區 ? '<div>請到座位區：<span class="zone">' + esc(last.座位區) + '</span></div>' : '<div>此單位座位區尚未標示</div>') +
+      '<div class="refresh">報到時間 ' + esc(last.報到時間) + '</div>';
+    lb.classList.add('show');
+  } else lb.classList.remove('show');
+
+  // 地圖上的框
+  const mw = $('mapwrap');
+  mw.querySelectorAll('.hl').forEach(n => n.remove());
+  Object.keys(ZONE_RECTS).forEach(z => {
+    const info = (d.zones || {})[z];
+    if (!info || info.已到 === 0) return;
+    const isLast = last && last.座位區 === z;
+    ZONE_RECTS[z].forEach(r => {
+      const el = document.createElement('div');
+      el.className = 'hl' + (isLast ? '' : ' faint');
+      el.style.left = (r[0]/16) + '%';
+      el.style.top = (r[1]/9) + '%';
+      el.style.width = ((r[2]-r[0])/16) + '%';
+      el.style.height = ((r[3]-r[1])/9) + '%';
+      mw.appendChild(el);
+    });
+  });
+
+  // 座位區卡片
+  const zones = d.zones || {};
+  const order = Object.keys(ZONE_RECTS).concat(Object.keys(zones).filter(z => !ZONE_RECTS[z]));
+  const seen = new Set();
+  $('zones').innerHTML = order.filter(z => zones[z] && !seen.has(z) && seen.add(z)).map(z => {
+    const info = zones[z];
+    const pct = info.應到 ? Math.round(info.已到 / info.應到 * 100) : 0;
+    const names = (info.人員 || []).map(p => esc(p.姓名)).join('、');
+    const on = last && last.座位區 === z;
+    return '<div class="zcard' + (on ? ' on' : '') + '"><div class="zn">' + esc(z) + '</div>' +
+      '<div class="cnt">已到 ' + info.已到 + ' ／ 應到 ' + info.應到 + '</div>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
+      (names ? '<div class="names">' + names + '</div>' : '') + '</div>';
+  }).join('') || '<div class="meta">目前還沒有報到資料</div>';
+
+  // 單位表
+  const units = d.units || {};
+  $('units').innerHTML = Object.keys(units).map(u => {
+    const x = units[u];
+    const done = x.已到 >= x.應到 && x.應到 > 0;
+    return '<tr><td>' + esc(u) + '</td><td>' + esc(x.座位區) + '</td><td>' + x.已到 + ' ／ ' + x.應到 + '</td>' +
+      '<td class="' + (done ? 'done' : (x.已到 ? '' : 'todo')) + '">' + (done ? '全部到齊' : (x.已到 ? '報到中' : '尚未報到')) + '</td></tr>';
+  }).join('');
+
+  // 最近報到
+  $('recent').innerHTML = (d.recent || []).map(r =>
+    '<tr><td>' + esc(String(r.報到時間).slice(11)) + '</td><td>' + esc(r.單位) + '</td><td>' + esc(r.姓名) + '</td><td>' + esc(r.座位區) + '</td></tr>'
+  ).join('');
+}
+
+function showGate(msg) {
+  $('gate').classList.remove('hidden'); $('app').classList.add('hidden');
+  $('pwErr').textContent = msg || '';
+}
+
+$('pwBtn').addEventListener('click', () => {
+  KEY = $('pw').value.trim();
+  if (!KEY) { $('pwErr').textContent = '請輸入密碼。'; return; }
+  start();
+});
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('pwBtn').click(); });
+
+function start() {
+  if (timer) clearInterval(timer);
+  if (isDemo) { load(); timer = setInterval(load, REFRESH_MS); return; }
+  if (GAS_URL.indexOf('PASTE_') === 0) { $('pwErr').textContent = '尚未設定 Apps Script 網址。'; return; }
+  load();
+  timer = setInterval(load, REFRESH_MS);
+}
+
+if (isDemo) { KEY = 'demo'; start(); }
+else if (KEY) start();
+</script>
+</body>
+</html>
